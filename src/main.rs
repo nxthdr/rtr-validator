@@ -1,8 +1,8 @@
 use anyhow::{Context, Result};
 use clap::Parser;
 use ipnet::IpNet;
-use rpki::rtr::client::{Client, PayloadTarget};
 use rpki::rtr::client::PayloadError;
+use rpki::rtr::client::{Client, PayloadTarget};
 use rpki::rtr::payload::{Action, Payload, RouteOrigin, Timing};
 use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
 use std::str::FromStr;
@@ -51,11 +51,7 @@ impl PayloadTarget for RoaCollector {
         Vec::new()
     }
 
-    fn apply(
-        &mut self,
-        update: Self::Update,
-        timing: Timing,
-    ) -> Result<(), PayloadError> {
+    fn apply(&mut self, update: Self::Update, timing: Timing) -> Result<(), PayloadError> {
         // Process all payloads in the update
         for (action, payload) in update {
             if let Action::Announce = action {
@@ -81,27 +77,24 @@ impl PayloadTarget for RoaCollector {
 async fn main() -> Result<()> {
     let args = Args::parse();
 
-    let prefix = IpNet::from_str(&args.prefix)
-        .context("Failed to parse prefix")?;
+    let prefix = IpNet::from_str(&args.prefix).context("Failed to parse prefix")?;
 
     let server_addr = if let Ok(addr) = args.server.parse::<SocketAddr>() {
         addr
     } else {
-        let addrs: Vec<SocketAddr> = args.server.to_socket_addrs()
-            .context("Failed to resolve server address")?.
-            collect();
-        *addrs.first()
-            .context("No addresses found for hostname")?
+        let addrs: Vec<SocketAddr> = args
+            .server
+            .to_socket_addrs()
+            .context("Failed to resolve server address")?
+            .collect();
+        *addrs.first().context("No addresses found for hostname")?
     };
 
     if args.debug {
         println!("Connecting to RTR server at {}...", server_addr);
     }
 
-    let stream = timeout(
-        Duration::from_secs(10),
-        TcpStream::connect(server_addr)
-    )
+    let stream = timeout(Duration::from_secs(10), TcpStream::connect(server_addr))
         .await
         .context("Connection timeout")?
         .context("Failed to connect to RTR server")?;
@@ -137,7 +130,9 @@ async fn main() -> Result<()> {
     let total_roas = collector.roas.len();
 
     if total_roas == 0 {
-        return Err(anyhow::anyhow!("No ROAs received from RTR server - connection may have failed"));
+        return Err(anyhow::anyhow!(
+            "No ROAs received from RTR server - connection may have failed"
+        ));
     }
 
     if args.debug {
@@ -182,10 +177,22 @@ async fn main() -> Result<()> {
             let is_valid = matching_roas.iter().any(|(asn, _)| *asn == check_asn);
             println!();
             if is_valid {
-                println!("✅ VALID - AS{} is authorized to announce {}", check_asn, prefix);
+                println!(
+                    "✅ VALID - AS{} is authorized to announce {}",
+                    check_asn, prefix
+                );
             } else {
-                println!("❌ INVALID - AS{} is NOT authorized to announce {}", check_asn, prefix);
-                println!("Authorized ASNs: {:?}", matching_roas.iter().map(|(asn, _)| format!("AS{}", asn)).collect::<Vec<_>>());
+                println!(
+                    "❌ INVALID - AS{} is NOT authorized to announce {}",
+                    check_asn, prefix
+                );
+                println!(
+                    "Authorized ASNs: {:?}",
+                    matching_roas
+                        .iter()
+                        .map(|(asn, _)| format!("AS{}", asn))
+                        .collect::<Vec<_>>()
+                );
             }
         }
     }
