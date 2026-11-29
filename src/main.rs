@@ -55,9 +55,10 @@ impl PayloadTarget for RoaCollector {
         // Process all payloads in the update
         for (action, payload) in update {
             if let Action::Announce = action
-                && let Payload::Origin(origin) = payload {
-                    self.roas.push(origin);
-                }
+                && let Payload::Origin(origin) = payload
+            {
+                self.roas.push(origin);
+            }
         }
 
         // The Timing parameter is provided with the End-of-Data PDU
