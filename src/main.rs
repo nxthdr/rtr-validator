@@ -54,16 +54,15 @@ impl PayloadTarget for RoaCollector {
     fn apply(&mut self, update: Self::Update, timing: Timing) -> Result<(), PayloadError> {
         // Process all payloads in the update
         for (action, payload) in update {
-            if let Action::Announce = action {
-                if let Payload::Origin(origin) = payload {
+            if let Action::Announce = action
+                && let Payload::Origin(origin) = payload {
                     self.roas.push(origin);
                 }
-            }
         }
 
         // The Timing parameter is provided with the End-of-Data PDU
         // When we receive timing info and have collected ROAs, EOD is reached
-        if self.roas.len() > 0 && timing.refresh > 0 {
+        if !self.roas.is_empty() && timing.refresh > 0 {
             self.eod_received = true;
             // Signal completion by returning an error to stop the client
             return Err(PayloadError::Corrupt);
